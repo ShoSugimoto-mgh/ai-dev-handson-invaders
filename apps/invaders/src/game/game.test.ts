@@ -113,3 +113,92 @@ describe("step", () => {
     expect(s.status).toBe("over");
   });
 });
+
+describe("面（ウェーブ）", () => {
+  const START: Input = { ...NONE, start: true };
+
+  function cleared(): GameState {
+    const s = playing();
+    for (const e of s.enemies) e.alive = false;
+    step(s, NONE, 0.01, never);
+    return s;
+  }
+
+  it("新しいゲームは面 1 から始まる", () => {
+    expect(createGame().wave).toBe(1);
+    expect(playing().wave).toBe(1);
+  });
+
+  it("clear で start が来ると、スコアと残機はそのままで次の面に進み、隊列が最初の位置に並び直す", () => {
+    const s = cleared();
+    expect(s.status).toBe("clear");
+    s.score = 1234;
+    s.lives = 2;
+    const next = step(s, START, 0, never);
+    expect(next.status).toBe("playing");
+    expect(next.wave).toBe(2);
+    expect(next.score).toBe(1234);
+    expect(next.lives).toBe(2);
+    expect(next.enemies).toEqual(createFormation());
+    expect(next.direction).toBe(1);
+  });
+
+  it("clear のあと続けてクリアすると、面が 1 ずつ増える", () => {
+    let s = cleared();
+    s = step(s, START, 0, never);
+    for (const e of s.enemies) e.alive = false;
+    step(s, NONE, 0.01, never);
+    expect(s.status).toBe("clear");
+    s = step(s, START, 0, never);
+    expect(s.wave).toBe(3);
+  });
+
+  it("clear のあいだは start が来るまで進まない", () => {
+    const s = cleared();
+    expect(step(s, NONE, 1, never).status).toBe("clear");
+    expect(s.wave).toBe(1);
+  });
+
+  it("over で start が来ると、最初から（面 1・スコア 0）始まる", () => {
+    const s = playing();
+    s.wave = 3;
+    s.score = 500;
+    s.lives = 1;
+    s.enemyBullets.push({ x: s.player.x + 1, y: s.player.y + 1, w: BULLET.w, h: BULLET.h, vy: 0 });
+    step(s, NONE, 0, never);
+    expect(s.status).toBe("over");
+    const next = step(s, START, 0, never);
+    expect(next.status).toBe("playing");
+    expect(next.wave).toBe(1);
+    expect(next.score).toBe(0);
+    expect(next.lives).toBe(PLAYER.lives);
+    expect(next.enemies).toEqual(createFormation());
+  });
+
+  it("隊列の横の速さは面ごとに waveSpeedRate 倍ずつ速くなる（面 1 は今と同じ）", () => {
+    expect(formationSpeed(45, 45, 1)).toBe(FORMATION.baseSpeed);
+    expect(formationSpeed(45, 45)).toBe(FORMATION.baseSpeed);
+    expect(formationSpeed(45, 45, 2)).toBeCloseTo(FORMATION.baseSpeed * FORMATION.waveSpeedRate);
+    expect(formationSpeed(45, 45, 3)).toBeCloseTo(FORMATION.baseSpeed * FORMATION.waveSpeedRate ** 2);
+    expect(formationSpeed(1, 45, 2)).toBeCloseTo(
+      FORMATION.baseSpeed * FORMATION.maxSpeedRate * FORMATION.waveSpeedRate,
+    );
+  });
+
+  it("倍率は 1.2", () => {
+    expect(FORMATION.waveSpeedRate).toBe(1.2);
+  });
+
+  it("step で動く隊列の横の移動量にも面の倍率がかかる", () => {
+    const dt = 0.1;
+    const move = (wave: number) => {
+      const s = playing();
+      s.wave = wave;
+      const x0 = s.enemies[0].x;
+      step(s, NONE, dt, never);
+      return s.enemies[0].x - x0;
+    };
+    expect(move(1)).toBeCloseTo(FORMATION.baseSpeed * dt);
+    expect(move(2)).toBeCloseTo(FORMATION.baseSpeed * FORMATION.waveSpeedRate * dt);
+  });
+});
