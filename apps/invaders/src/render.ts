@@ -4,7 +4,11 @@ import { HEIGHT, WIDTH } from "./game/config";
 import type { Enemy, GameState, Rect } from "./game/types";
 
 const COLORS = {
-  background: "#0b1020",
+  // 背景の縦グラデーション（上 → 下）
+  backgroundTop: "#1e1b4b",
+  backgroundBottom: "#0b1020",
+  // 案内の帯。背景の中ほどの色（藍紫と紺の中間）を半透明で重ねてなじませる
+  overlayBand: "rgba(21, 22, 54, 0.75)",
   player: "#4ade80",
   playerBullet: "#f8fafc",
   enemyBullet: "#f97316",
@@ -20,8 +24,22 @@ const ENEMY_FRAMES = [
   ["00100100", "10011001", "11111111", "11011011", "11111111", "00111100", "01000010", "10000001"],
 ];
 
+// 背景のグラデーションは毎フレーム同じなので、コンテキストごとに 1 度だけ作る
+const backgroundCache = new WeakMap<CanvasRenderingContext2D, CanvasGradient>();
+
+function backgroundGradient(ctx: CanvasRenderingContext2D): CanvasGradient {
+  let g = backgroundCache.get(ctx);
+  if (!g) {
+    g = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+    g.addColorStop(0, COLORS.backgroundTop);
+    g.addColorStop(1, COLORS.backgroundBottom);
+    backgroundCache.set(ctx, g);
+  }
+  return g;
+}
+
 export function render(ctx: CanvasRenderingContext2D, state: GameState, time: number): void {
-  ctx.fillStyle = COLORS.background;
+  ctx.fillStyle = backgroundGradient(ctx);
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
   const frame = Math.floor(time * 2) % 2;
@@ -79,7 +97,7 @@ function drawOverlay(ctx: CanvasRenderingContext2D, state: GameState): void {
   const m = messages[state.status];
   if (!m) return;
 
-  ctx.fillStyle = "rgba(11, 16, 32, 0.7)";
+  ctx.fillStyle = COLORS.overlayBand;
   ctx.fillRect(0, HEIGHT / 2 - 70, WIDTH, 140);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";

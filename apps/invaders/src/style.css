@@ -1,6 +1,7 @@
 :root {
   color-scheme: dark;
-  --bg: #020617;
+  /* ゲーム画面の背景の下の色（紺）にそろえる */
+  --bg: #0b1020;
   --text: #cbd5e1;
 }
 
